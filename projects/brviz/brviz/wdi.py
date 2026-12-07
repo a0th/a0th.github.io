@@ -13,12 +13,29 @@ from brviz.institutions import fetch_days, fetch_efw, fetch_tfp
 ROOT = Path(__file__).resolve().parents[1]
 API = "https://api.worldbank.org/v2"
 UA = "brviz/0.1 (https://github.com/nilo)"
+_WORLD_COUNTRIES: set[str] | None = None
 
 
 def _get(url: str) -> object:
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=60) as resp:
         return json.loads(resp.read().decode())
+
+
+def world_country_isos() -> set[str]:
+    """Return World Bank ISO3 codes for countries/economies, excluding aggregates."""
+    global _WORLD_COUNTRIES
+    if _WORLD_COUNTRIES is None:
+        payload = _get(f"{API}/country?format=json&per_page=400")
+        entries = payload[1] if isinstance(payload, list) and len(payload) > 1 else []
+        _WORLD_COUNTRIES = {
+            row["id"]
+            for row in entries
+            if len(row.get("id", "")) == 3
+            and row["id"].isalpha()
+            and (row.get("region") or {}).get("id") != "NA"
+        }
+    return _WORLD_COUNTRIES
 
 
 def _iso(row: dict) -> str:
@@ -29,9 +46,12 @@ def _iso(row: dict) -> str:
     return NAME_TO_ISO.get(name, "")
 
 
-def fetch_indicator(code: str, start: int, end: int) -> tuple[str | None, list[dict]]:
+def fetch_indicator(
+    code: str, start: int, end: int, *, all_countries: bool = False
+) -> tuple[str | None, list[dict]]:
+    countries = "all" if all_countries else country_codes()
     url = (
-        f"{API}/country/{country_codes()}/indicator/{code}"
+        f"{API}/country/{countries}/indicator/{code}"
         f"?date={start}:{end}&format=json&per_page=20000"
     )
     payload = _get(url)
@@ -43,7 +63,9 @@ def fetch_indicator(code: str, start: int, end: int) -> tuple[str | None, list[d
     for row in rows:
         if row.get("value") is None:
             continue
-        iso = _iso(row)
+        iso = (row.get("countryiso3code") or "").strip() if all_countries else _iso(row)
+        if all_countries and iso not in world_country_isos():
+            continue
         if not iso:
             continue
         out.append(

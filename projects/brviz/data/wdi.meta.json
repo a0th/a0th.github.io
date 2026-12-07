@@ -243,8 +243,13 @@
       "code": "IP.JRN.ARTC.SC",
       "lastupdated": "2026-10-08",
       "n": 1008
+    },
+    "life_expectancy": {
+      "code": "SP.DYN.LE00.IN",
+      "lastupdated": "2026-11-11",
+      "n": 1260
     }
   },
-  "n_rows": 31503,
+  "n_rows": 32763,
   "path": "data/wdi.csv"
 }

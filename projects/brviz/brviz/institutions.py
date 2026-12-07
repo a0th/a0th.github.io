@@ -34,6 +34,12 @@ KEEP = set(COUNTRIES)
 DAYS_KEEP = KEEP | DAYS_EXTRA
 
 
+def _is_in_country_set(iso: str, country_isos: set[str] | None) -> bool:
+    if country_isos is not None:
+        return iso in country_isos
+    return len(iso) == 3 and iso.isalpha()
+
+
 def _get(url: str) -> str:
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=120) as resp:
@@ -46,12 +52,17 @@ def _stream(url: str):
         yield from csv.DictReader(io.TextIOWrapper(resp, encoding="utf-8"))
 
 
-def fetch_days() -> tuple[dict, list[dict]]:
+def fetch_days(
+    *, all_countries: bool = False, country_isos: set[str] | None = None
+) -> tuple[dict, list[dict]]:
     raw = list(csv.DictReader(io.StringIO(_get(DAYS_URL))))
     rows = []
     for row in raw:
         iso = (row.get("Code") or "").strip()
-        if iso not in DAYS_KEEP:
+        if all_countries:
+            if not _is_in_country_set(iso, country_isos):
+                continue
+        elif iso not in DAYS_KEEP:
             continue
         cell = (row.get(DAYS_COL) or "").strip()
         if not cell:
@@ -84,12 +95,21 @@ TFP_URL = (
 TFP_COL = "Total factor productivity level"
 
 
-def fetch_tfp(*, start: int = 1990, end: int = 2024) -> tuple[dict, list[dict]]:
+def fetch_tfp(
+    *,
+    start: int = 1990,
+    end: int = 2024,
+    all_countries: bool = False,
+    country_isos: set[str] | None = None,
+) -> tuple[dict, list[dict]]:
     raw = list(csv.DictReader(io.StringIO(_get(TFP_URL))))
     rows = []
     for row in raw:
         iso = (row.get("Code") or "").strip()
-        if iso not in KEEP:
+        if all_countries:
+            if not _is_in_country_set(iso, country_isos):
+                continue
+        elif iso not in KEEP:
             continue
         cell = (row.get(TFP_COL) or "").strip()
         if not cell:
@@ -117,11 +137,16 @@ def fetch_tfp(*, start: int = 1990, end: int = 2024) -> tuple[dict, list[dict]]:
     return meta, rows
 
 
-def fetch_efw(*, start: int, end: int) -> tuple[dict, list[dict]]:
+def fetch_efw(
+    *, start: int, end: int, all_countries: bool = False, country_isos: set[str] | None = None
+) -> tuple[dict, list[dict]]:
     rows = []
     for row in _stream(QOG_URL):
         iso = (row.get("ccodealp") or "").strip()
-        if iso not in KEEP:
+        if all_countries:
+            if not _is_in_country_set(iso, country_isos):
+                continue
+        elif iso not in KEEP:
             continue
         cell = (row.get("fi_index") or "").strip()
         if not cell:
@@ -135,7 +160,7 @@ def fetch_efw(*, start: int, end: int) -> tuple[dict, list[dict]]:
                 "code": "fi_index",
                 "label": "Fraser EFW (0-10)",
                 "iso": iso,
-                "country": row.get("cname") or COUNTRIES[iso]["name"],
+                "country": row.get("cname") or COUNTRIES.get(iso, {}).get("name", iso),
                 "year": year,
                 "value": float(cell),
             }

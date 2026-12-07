@@ -67,6 +67,7 @@ WAVE2_INDICATORS = {
     "poverty_365": ("SI.POV.LMIC", "Poverty $4.20/day (%)"),
     "poverty_830": ("SI.POV.UMIC", "Poverty $8.30/day (%)"),
     "undernourish": ("SN.ITK.DEFC.ZS", "Undernourishment (% pop)"),
+    "life_expectancy": ("SP.DYN.LE00.IN", "Life expectancy at birth, total (years)"),
     "edu_spend": ("SE.XPD.TOTL.GD.ZS", "Gov education spend (% GDP)"),
     "edu_pupil_sec": (
         "SE.XPD.SECO.PC.ZS",

@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from brviz.commodities import fetch as fetch_commodities
+from brviz.correlacoes import fetch as fetch_correlations
 from brviz.edu_intl import fetch as fetch_edu_intl
 from brviz.eleicoes import fetch as fetch_eleicoes
 from brviz.ocindex import fetch as fetch_ocindex
@@ -23,6 +24,7 @@ UIS_OUT = ROOT / "data" / "uis.csv"
 OPENALEX_OUT = ROOT / "data" / "openalex.csv"
 EDU_INTL_OUT = ROOT / "data" / "edu_intl.csv"
 PROUNI_OUT = ROOT / "data" / "prouni.csv"
+CORRELATIONS_OUT = ROOT / "data" / "correlacoes.csv"
 
 STANDALONE = {
     "pisa": (fetch_pisa, PISA_OUT),
@@ -51,6 +53,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Also fetch FDI, education, internet, demographics, …",
     )
+
+    p_correlations = sub.add_parser(
+        "fetch-correlations",
+        help="Download all-country data for the correlation page",
+    )
+    p_correlations.add_argument("--start", type=int, default=1990)
+    p_correlations.add_argument("--end", type=int, default=2024)
+    p_correlations.add_argument("--out", type=Path, default=CORRELATIONS_OUT)
     p_fetch.add_argument("--out", type=Path, default=DEFAULT_OUT)
     p_fetch.add_argument(
         "--only",
@@ -59,6 +69,9 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     args = parser.parse_args(argv)
+    if args.cmd == "fetch-correlations":
+        _print_meta(fetch_correlations(start=args.start, end=args.end, out=args.out))
+        return 0
     if args.cmd == "fetch":
         if args.only:
             rest = []

@@ -269,8 +269,11 @@ function dotsPlot(
     width,
     x,
     y,
+    xType,
+    xTickFormat,
     xLabel,
     yLabel,
+    marginLeft = 48,
     labels = ["BRA", "KOR", "POL"],
     ruleY = [],
     regression = false,
@@ -280,13 +283,14 @@ function dotsPlot(
   const BRA = braColor();
   const bra = rows.filter((d) => d.iso === "BRA");
   const rest = rows.filter((d) => d.iso !== "BRA");
-  const named = rows.filter((d) => labels.includes(d.iso));
+  const namedPeers = rows.filter((d) => d.iso !== "BRA" && labels.includes(d.iso));
+  const namedBra = labels.includes("BRA") ? bra : [];
   return Plot.plot({
     width,
     height: plotHeight(width),
-    marginLeft: 48,
+    marginLeft,
     marginRight: (width ?? 640) < 480 ? 40 : 56,
-    x: { label: xLabel, grid: true },
+    x: { type: xType, label: xLabel, tickFormat: xTickFormat, grid: true },
     y: { label: yLabel, grid: true, nice: true },
     marks: [
       Plot.ruleY(ruleY, {
@@ -303,19 +307,27 @@ function dotsPlot(
               strokeOpacity: 0.55,
               strokeWidth: 1.5,
               strokeDasharray: "6,4",
+              clip: true,
             }),
           ]
         : []),
       Plot.dot(rest, { x, y, fill: "#6ba8d4", fillOpacity: 0.8, r: 6 }),
       Plot.dot(bra, { x, y, fill: BRA, r: 8 }),
-      Plot.text(named, {
+      Plot.text(namedPeers, {
         x,
         y,
         text: "name",
-        dx: (d) => (d.iso === "BRA" ? -10 : 0),
-        dy: (d) => (d.iso === "BRA" ? 0 : -12),
-        textAnchor: (d) => (d.iso === "BRA" ? "end" : "middle"),
-        fill: (d) => (d.iso === "BRA" ? BRA : "currentColor"),
+        dy: -12,
+        textAnchor: "middle",
+        fill: "currentColor",
+      }),
+      Plot.text(namedBra, {
+        x,
+        y,
+        text: "name",
+        dx: -10,
+        textAnchor: "end",
+        fill: BRA,
       }),
       Plot.tip(rows, Plot.pointer({ x, y, title })),
     ],
@@ -351,5 +363,24 @@ export function invGrowthPlot(rows, { width, trend = false, zero = false } = {})
       `${d.name}\ninv médio: ${d.inv.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%\nPPP: ${
         zero ? `${d.ppp.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : fmtIdx(d.ppp)
       }`,
+  });
+}
+
+export function correlationPlot(rows, { width, xLabel, yLabel, title, ruleY, xTickFormat } = {}) {
+  const maxAbsY = d3.max(rows, (d) => Math.abs(d.value)) ?? 0;
+  const marginLeft = maxAbsY >= 1e6 ? 68 : maxAbsY >= 1e4 ? 58 : 48;
+  const autoRuleY = ruleY ?? (d3.min(rows, (d) => d.value) <= 0 ? [0] : []);
+  return dotsPlot(rows, {
+    width,
+    x: "gdp",
+    y: "value",
+    xType: "log",
+    xTickFormat,
+    xLabel,
+    yLabel,
+    marginLeft,
+    ruleY: autoRuleY,
+    regression: true,
+    title,
   });
 }
